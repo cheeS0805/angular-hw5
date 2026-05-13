@@ -1,0 +1,316 @@
+<div class="app">
+  <header class="header">
+    <div class="header-content">
+      <div class="header-title">
+        <span class="header-icon">📅</span>
+        <div>
+          <h1>Event Manager</h1>
+          <p>Розширений менеджер подій на TypeScript</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="stats-bar">
+          <div class="stat-pill stat-all">
+            <span class="stat-value">{{ stats().total }}</span>
+            <span class="stat-label">Всього</span>
+          </div>
+          <div class="stat-pill stat-meeting">
+            <span class="stat-value">{{ stats().meetings }}</span>
+            <span class="stat-label">Зустрічі</span>
+          </div>
+          <div class="stat-pill stat-task">
+            <span class="stat-value">{{ stats().tasks }}</span>
+            <span class="stat-label">Задачі</span>
+          </div>
+          <div class="stat-pill stat-reminder">
+            <span class="stat-value">{{ stats().reminders }}</span>
+            <span class="stat-label">Нагадування</span>
+          </div>
+        </div>
+        <button class="btn-add" (click)="openAddForm()">
+          <span>+</span> Додати подію
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="events-section">
+      <div class="section-header">
+        <h2>Список подій</h2>
+        <div class="filter-tabs">
+          <button class="filter-btn" [ngClass]="{ active: activeFilter() === 'all' }" (click)="setFilter('all')">Всі</button>
+          <button class="filter-btn filter-btn--meeting" [ngClass]="{ active: activeFilter() === 'meeting' }" (click)="setFilter('meeting')">Зустрічі</button>
+          <button class="filter-btn filter-btn--task" [ngClass]="{ active: activeFilter() === 'task' }" (click)="setFilter('task')">Задачі</button>
+          <button class="filter-btn filter-btn--reminder" [ngClass]="{ active: activeFilter() === 'reminder' }" (click)="setFilter('reminder')">Нагадування</button>
+        </div>
+      </div>
+
+      <div class="events-grid">
+        @for (event of filteredEvents(); track event.id) {
+          <div class="event-card" [ngClass]="'event-card--' + event.type">
+            <div class="event-card-header">
+              <span class="event-type-badge" [ngClass]="'badge--' + event.type">
+                @if (event.type === 'meeting') { 🤝 Зустріч }
+                @if (event.type === 'task') { ✅ Задача }
+                @if (event.type === 'reminder') { 🔔 Нагадування }
+              </span>
+              <div class="card-header-right">
+                <span class="event-date">{{ event.date | date:'dd.MM.yyyy HH:mm' }}</span>
+                <div class="card-actions">
+                  <button class="btn-icon btn-edit" (click)="openEditForm(event)" title="Редагувати">✏️</button>
+                  <button class="btn-icon btn-delete" (click)="deleteEvent(event.id)" title="Видалити">🗑️</button>
+                </div>
+              </div>
+            </div>
+
+            <h3 class="event-title">{{ event.title }}</h3>
+            <p class="event-description">{{ event.description }}</p>
+
+            @if (isMeetingEvent(event)) {
+              <div class="event-meta">
+                <div class="meta-item"><span class="meta-icon">📍</span><span>{{ event.location }}</span></div>
+                <div class="meta-item"><span class="meta-icon">⏱️</span><span>{{ event.duration }} хв</span></div>
+                <div class="meta-item"><span class="meta-icon">👥</span><span>{{ event.attendees.join(', ') }}</span></div>
+              </div>
+            }
+
+            @if (isTaskEvent(event)) {
+              <div class="event-meta">
+                <div class="meta-item">
+                  <span class="priority-badge" [ngClass]="'priority--' + event.priority">
+                    {{ event.priority === 'high' ? '🔴 Високий' : event.priority === 'medium' ? '🟡 Середній' : '🟢 Низький' }}
+                  </span>
+                </div>
+                <div class="meta-item"><span class="meta-icon">👤</span><span>{{ event.assignee }}</span></div>
+                <div class="meta-item">
+                  <span [ngClass]="event.completed ? 'status-done' : 'status-pending'">
+                    {{ event.completed ? '✔ Виконано' : '⏳ В процесі' }}
+                  </span>
+                </div>
+              </div>
+            }
+
+            @if (isReminderEvent(event)) {
+              <div class="event-meta">
+                <div class="meta-item">
+                  <span class="meta-icon">🔁</span>
+                  <span>{{ event.repeatInterval ? (event.repeatInterval === 'daily' ? 'Щодня' : event.repeatInterval === 'weekly' ? 'Щотижня' : 'Щомісяця') : 'Одноразово' }}</span>
+                </div>
+                <div class="meta-item"><span class="meta-icon">⏰</span><span>За {{ event.notifyBefore }} хв</span></div>
+              </div>
+            }
+
+            <div class="event-tags">
+              @for (tag of event.tags; track tag) {
+                <span class="tag">#{{ tag }}</span>
+              }
+            </div>
+          </div>
+        }
+
+        @empty {
+          <div class="empty-state">
+            <p>Немає подій цього типу</p>
+            <button class="btn-add-inline" (click)="openAddForm()">+ Додати першу подію</button>
+          </div>
+        }
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="widget">
+        <h3 class="widget-title">🔥 Пріоритетні задачі</h3>
+        <ul class="widget-list">
+          @for (task of highPriorityTasks(); track task.id) {
+            <li class="widget-item widget-item--high">
+              <span class="widget-item-title">{{ task.title }}</span>
+              @if (isTaskEvent(task)) { <span class="widget-item-meta">{{ task.assignee }}</span> }
+            </li>
+          }
+          @empty { <li class="widget-empty">Немає пріоритетних задач</li> }
+        </ul>
+      </div>
+
+      <div class="widget">
+        <h3 class="widget-title">✅ Виконані задачі</h3>
+        <ul class="widget-list">
+          @for (task of completedTasks(); track task.id) {
+            <li class="widget-item widget-item--done">
+              <span class="widget-item-title">{{ task.title }}</span>
+            </li>
+          }
+          @empty { <li class="widget-empty">Немає виконаних задач</li> }
+        </ul>
+      </div>
+
+      <div class="widget">
+        <h3 class="widget-title">📅 Найближчі зустрічі</h3>
+        <ul class="widget-list">
+          @for (meeting of upcomingMeetings(); track meeting.id) {
+            <li class="widget-item widget-item--meeting">
+              <span class="widget-item-title">{{ meeting.title }}</span>
+              <span class="widget-item-meta">{{ meeting.date | date:'dd.MM HH:mm' }}</span>
+            </li>
+          }
+          @empty { <li class="widget-empty">Немає майбутніх зустрічей</li> }
+        </ul>
+      </div>
+
+      <div class="widget">
+        <h3 class="widget-title">🔁 Повторювані нагадування</h3>
+        <ul class="widget-list">
+          @for (reminder of repeatingReminders(); track reminder.id) {
+            <li class="widget-item widget-item--reminder">
+              <span class="widget-item-title">{{ reminder.title }}</span>
+              @if (isReminderEvent(reminder)) {
+                <span class="widget-item-meta">{{ reminder.repeatInterval === 'daily' ? 'Щодня' : reminder.repeatInterval === 'weekly' ? 'Щотижня' : 'Щомісяця' }}</span>
+              }
+            </li>
+          }
+          @empty { <li class="widget-empty">Немає повторюваних</li> }
+        </ul>
+      </div>
+
+      <div class="widget widget--error">
+        <h3 class="widget-title">⚠️ Обробка помилок</h3>
+        <ul class="widget-list">
+          @for (err of errorLog(); track $index) {
+            <li class="widget-item widget-item--error">{{ err }}</li>
+          }
+        </ul>
+      </div>
+    </aside>
+  </main>
+</div>
+
+@if (formVisible()) {
+  <div class="modal-overlay" (click)="closeForm()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ formMode() === 'add' ? '➕ Нова подія' : '✏️ Редагувати подію' }}</h3>
+        <button class="modal-close" (click)="closeForm()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        @if (formMode() === 'add') {
+          <div class="form-group">
+            <label>Тип події</label>
+            <div class="type-selector">
+              <button type="button" class="type-btn type-btn--meeting" [ngClass]="{ active: formData.type === 'meeting' }" (click)="setFormType('meeting')">🤝 Зустріч</button>
+              <button type="button" class="type-btn type-btn--task" [ngClass]="{ active: formData.type === 'task' }" (click)="setFormType('task')">✅ Задача</button>
+              <button type="button" class="type-btn type-btn--reminder" [ngClass]="{ active: formData.type === 'reminder' }" (click)="setFormType('reminder')">🔔 Нагадування</button>
+            </div>
+          </div>
+        }
+
+        <div class="form-row">
+          <div class="form-group form-group--full">
+            <label>Назва *</label>
+            <input type="text" [(ngModel)]="formData.title" placeholder="Назва події" name="title" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group form-group--full">
+            <label>Опис</label>
+            <textarea [(ngModel)]="formData.description" placeholder="Короткий опис події" name="description" rows="2"></textarea>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Дата та час *</label>
+            <input type="datetime-local" [(ngModel)]="formData.date" name="date" />
+          </div>
+          <div class="form-group">
+            <label>Теги (через кому)</label>
+            <input type="text" [(ngModel)]="formData.tags" placeholder="agile, sprint" name="tags" />
+          </div>
+        </div>
+
+        @if (formData.type === 'meeting') {
+          <div class="form-section">
+            <h4 class="form-section-title">🤝 Параметри зустрічі</h4>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Місце проведення</label>
+                <input type="text" [(ngModel)]="formData.location" placeholder="Конференц-зал A" name="location" />
+              </div>
+              <div class="form-group">
+                <label>Тривалість (хвилин)</label>
+                <input type="number" [(ngModel)]="formData.duration" name="duration" min="15" step="15" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group form-group--full">
+                <label>Учасники (через кому)</label>
+                <input type="text" [(ngModel)]="formData.attendees" placeholder="Олексій, Марія, Іван" name="attendees" />
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (formData.type === 'task') {
+          <div class="form-section">
+            <h4 class="form-section-title">✅ Параметри задачі</h4>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Пріоритет</label>
+                <select [(ngModel)]="formData.priority" name="priority">
+                  <option value="low">🟢 Низький</option>
+                  <option value="medium">🟡 Середній</option>
+                  <option value="high">🔴 Високий</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Відповідальний</label>
+                <input type="text" [(ngModel)]="formData.assignee" placeholder="Ім'я виконавця" name="assignee" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="checkbox-label">
+                  <input type="checkbox" [(ngModel)]="formData.completed" name="completed" />
+                  <span>Задача виконана</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (formData.type === 'reminder') {
+          <div class="form-section">
+            <h4 class="form-section-title">🔔 Параметри нагадування</h4>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Повторення</label>
+                <select [(ngModel)]="formData.repeatInterval" name="repeatInterval">
+                  <option value="">Одноразово</option>
+                  <option value="daily">Щодня</option>
+                  <option value="weekly">Щотижня</option>
+                  <option value="monthly">Щомісяця</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Нагадати за (хвилин)</label>
+                <input type="number" [(ngModel)]="formData.notifyBefore" name="notifyBefore" min="5" />
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (formError()) {
+          <div class="form-error">⚠️ {{ formError() }}</div>
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeForm()">Скасувати</button>
+        <button class="btn btn-primary" [ngClass]="'btn-primary--' + formData.type" (click)="saveForm()">
+          {{ formMode() === 'add' ? 'Додати подію' : 'Зберегти зміни' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
